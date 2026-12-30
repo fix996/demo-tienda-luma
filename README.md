@@ -1,30 +1,23 @@
-# Luma — catálogo de ropa de ejemplo
+# Luma · Tienda y punto de venta
 
-Sitio independiente, moderno y minimalista para mostrar una tienda de ropa. Luma es una marca ficticia con un símbolo vectorial propio. Los productos, las fotografías, los precios, los talles y los colores son ilustrativos.
+Demo ficticia de indumentaria de Mi Negocio Web. La tienda se abre en la raíz y el sistema de gestión en `pos/`. Los dos usan el mismo catálogo de 16 prendas y accesorios de ejemplo. Probá el recorrido en una sola computadora y un mismo perfil de navegador con dos pestañas.
 
-La demo presenta el local con fotos ilustrativas, opiniones ficticias y espacios para dirección, horarios y perfiles sociales. Los datos y comentarios reales requieren aprobación del comercio antes de publicarse.
+## Probar
 
-## Abrir
+Desde la carpeta dist, ejecutá `python -m http.server 8768 --bind 127.0.0.1` y abrí `http://127.0.0.1:8768/`. Para validar la integración usá HTTP o el enlace de GitHub Pages. Los archivos abiertos directamente en el explorador pueden tener almacenamiento aislado.
 
-Desde `dist`: `python -m http.server 8768`. Abrir `http://localhost:8768/`.
+1. Abrí el POS desde la franja superior. En Inventario elegí Nuevo producto, subí una foto de ejemplo y asigná precio, costo, color, talle y cantidad. Guardá y comprobá la ficha y su precio en la colección.
+2. Agregá la última unidad de un talle al bolso simulado. Vendé esa unidad en el POS. El talle se agota y el bolso se ajusta. Al anular la venta, la unidad vuelve al stock.
+3. Abrí la prenda en Inventario para cambiar o quitar la imagen. Eliminar producto lo retira del catálogo activo y de la tienda. Eliminados permite recuperarlo. El historial conserva el precio y el costo de cada venta.
+4. En Análisis, compará ventas y ganancia de la semana. En Caja registrá el efectivo contado. En Deudas se simulan ventas a cuenta y abonos con alias ficticios.
+5. Probá `node scripts/check.mjs` desde la raíz del repositorio.
 
-## Recorrido
+## Límites de la demo
 
-Seis productos, filtros por tipo, precio visible y selector de talle. Cada producto abre una ficha con descripción y tres fotos (frente, reverso o lateral, y detalle). El visitante elige un talle y suma la prenda al bolso. El botón confirma visualmente el agregado y permite sumar otra unidad; el bolso permite modificar cantidades y ver un total de ejemplo. El resumen final es una simulación: no se envía ningún pedido, no se cobra y no se verifica stock. El bolso existe solo en la memoria de la pestaña.
-
-## Comprobar
-
-`node --check dist/products.js; node --check dist/app.js; node scripts/check.mjs`
-
-No requiere instalación ni fuentes externas. Para usarla con un comercio real hacen falta fotos, precios, talles y stock aprobados, además de definir cómo recibe pedidos y pagos.
+Cada visitante tiene una copia local de los datos de muestra. Las fotos y operaciones se guardan en localStorage, dentro del navegador. El bolso solo simula una selección en su pestaña. Todos los importes, opiniones, prendas y cuentas son ilustrativos. Los cobros son simulados y los comprobantes carecen de validez fiscal. Para operar con clientes se requieren acceso privado, persistencia centralizada y controles en servidor.
 
 ## Archivos
 
-- `dist/index.html`: página y textos.
-- `dist/styles.css`: diseño adaptable.
-- `dist/logo.svg`: símbolo de pliegues de tela, usado en la marca y el favicon.
-- `dist/products.js`: catálogo de ejemplo.
-- `dist/app.js`: filtros, bolso y resumen simulado.
-- `dist/assets/`: fotos locales optimizadas.
-
-Las fotos de remera, pantalón y vestido se generaron con ImageGen para este proyecto mediante prompts de fotografía de producto minimalista sin marcas ni texto. La foto de la tienda, camisa, campera y bolso provienen de las imágenes ya generadas para la muestra comercial previa de este espacio de trabajo. Las vistas adicionales de los seis productos se generaron con ImageGen a partir de cada imagen principal y se optimizaron a JPEG. Las fotos son ilustrativas: pueden diferir de un producto real.
+- dist/index.html, styles.css y app.js conservan la presentación del comercio, las fichas con ampliación, los filtros y el bolso. products.js arma el catálogo visible.
+- dist/pos/catalog.js define los productos de ejemplo y sus fotos. Las imágenes WebP en dist/pos/assets son ejemplos generados para esta demo. El logo y las ilustraciones son ficticios. Las licencias de Lucide y Geist se incluyen junto a los recursos del POS.
+- GitHub Pages publica la carpeta dist en la raíz de la rama gh-pages.

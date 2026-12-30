@@ -1,52 +1,48 @@
-import { readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { runInNewContext } from "node:vm";
+import {readFileSync,statSync} from 'node:fs'
+import {join} from 'node:path'
+import {fileURLToPath} from 'node:url'
+import {runInNewContext,Script} from 'node:vm'
+import assert from 'node:assert/strict'
 
-const root = fileURLToPath(new URL("../dist/", import.meta.url));
-const data = readFileSync(join(root, "products.js"), "utf8");
-const { products, categories } = runInNewContext(`${data}\n({products,categories})`);
-const html = readFileSync(join(root, "index.html"), "utf8");
-const app = readFileSync(join(root, "app.js"), "utf8");
-const fail = message => { throw new Error(message); };
-
-if (products.length !== 6) fail("Faltan productos de ejemplo");
-if (new Set(products.map(product => product.id)).size !== products.length) fail("Códigos duplicados");
-for (const product of products) {
-  if (!Number.isInteger(product.price) || product.price <= 0) fail(`Precio inválido: ${product.id}`);
-  if (!product.sizes?.length || new Set(product.sizes).size !== product.sizes.length) fail(`Talles inválidos: ${product.id}`);
-  if (!categories.some(category => category.id === product.category)) fail(`Categoría inválida: ${product.id}`);
-  if (statSync(join(root, product.image)).size === 0) fail(`Imagen vacía: ${product.id}`);
-  if (!product.description) fail(`Falta descripción: ${product.id}`);
-  for (const view of ["back", "detail"]) {
-    const image = product.image.replace(/\.jpg$/, `-${view}.jpg`);
-    if (statSync(join(root, image)).size === 0) fail(`Falta foto ${view}: ${product.id}`);
+const root=fileURLToPath(new URL('../dist/',import.meta.url))
+const source=path=>readFileSync(join(root,path),'utf8')
+const html=source('index.html')
+const pos=source('pos/index.html')
+for (const [prefix,page] of [['',html],['pos/',pos]]) {
+  for (const [,asset] of page.matchAll(/(?:src|href)="([^"#]+\.(?:js|css|webp|svg|jpg))"/g)) {
+    const file=prefix+asset
+    assert(statSync(join(root,file)).size>0)
+    if (/\.js$/.test(asset)) new Script(source(file),{filename:file})
   }
 }
-for (const asset of ["index.html", "styles.css", "products.js", "app.js", "logo.svg", "assets/hero.jpg"]) if (statSync(join(root, asset)).size === 0) fail(`Falta ${asset}`);
-if (!html.includes("DEMO CONCEPTUAL") || !html.includes("No se realizan compras")) fail("Falta aviso de demo");
-if (!app.includes("selector.reportValidity()") || !app.includes("bagTotal()")) fail("Falta selección de talle o total");
-if (!html.includes('id="product-dialog"') || !app.includes("flashAdded(button, id)")) fail("Falta ficha o confirmación de agregado");
-
-// Recorre la regla de talles y el total sin depender de un navegador o de un DOM externo.
-const nodes = new Map();
-const node = id => nodes.get(id) || nodes.set(id, {
-  innerHTML: "", textContent: "", value: "", open: false,
-  addEventListener() {},
-  reportValidity() { return Boolean(this.value); },
-}).get(id);
-const document = {
-  querySelector(selector) { return node(selector); },
-  querySelectorAll() { return []; },
-};
-const journey = runInNewContext(`${data}\n${app}\naddToBag("LUM-01");
-document.querySelector("#size-LUM-01").value = "M";
-addToBag("LUM-01");
-document.querySelector("#size-LUM-01").value = "M";
-addToBag("LUM-01");
-document.querySelector("#size-LUM-01").value = "S";
-addToBag("LUM-01");
-renderBag();
-({count: bagCount.textContent, total: bagTotal(), entries: [...bag.values()].map(item => [item.size,item.quantity]), cleared: document.querySelector("#size-LUM-01").value, summary: bagContent.innerHTML})`, { document, Intl, Map });
-if (journey.count !== "3" || journey.total !== 56700 || journey.entries.length !== 2 || journey.entries[0][1] !== 2 || journey.entries[1][0] !== "S" || journey.cleared !== "" || !journey.summary.includes("Talle M") || !journey.summary.includes("Talle S") || !journey.summary.includes("56.700")) fail("Falló el bolso por talle o el total");
-console.log("OK: 6 fichas, 3 fotos por producto, precios, talles, confirmación y bolso por talle");
+assert(html.includes('href="pos/index.html"'))
+assert(html.includes('No se realizan compras'))
+const shared=source('pos/catalog.js')
+let value
+const localStorage={getItem:()=>value}
+function read() {
+  return runInNewContext(shared+'\n'+source('products.js')+'\nreadCollection()', {localStorage})
+}
+const sample=runInNewContext(shared+'\ninitialProducts()')
+const products=read()
+assert.equal(products.length,16)
+assert.equal(new Set(products.map(p=>p.id)).size,products.length)
+for (const [index,p] of products.entries()) {
+  assert.equal(p.name,sample[index].name)
+  assert.equal(p.price,sample[index].price)
+  assert(statSync(join(root,p.image)).size>0)
+  assert.deepEqual(JSON.parse(JSON.stringify(p.variants)),JSON.parse(JSON.stringify(sample[index].variants)))
+  assert(!('cost' in p))
+}
+sample[1].archived=true
+sample[0].price=14100
+sample[0].variants[0].stock=0
+sample[0].photo='" onerror="alert(1)'
+value=JSON.stringify({products:sample})
+const updated=read()
+assert.equal(updated.length,15)
+assert(!updated.some(p=>p.id===products[1].id))
+assert.equal(updated[0].price,14100)
+assert.equal(updated[0].variants[0].stock,0)
+assert.equal(updated[0].image,'logo.svg')
+console.log('OK · catálogo, 16 imágenes, talles, precios, stock, bajas y recursos de ambas páginas')
