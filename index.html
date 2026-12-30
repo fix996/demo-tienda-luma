@@ -9,12 +9,13 @@
   <title>Luma · Ropa para todos los días (demo)</title>
   <link rel="icon" href="logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
+  <script src="pos/catalog.js" defer></script>
   <script src="products.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#contenido">Saltar al contenido</a>
-  <div class="demo-bar">DEMO CONCEPTUAL · Marca, productos, precios y talles ilustrativos</div>
+  <div class="demo-bar"><span>DEMO · Stock de este navegador</span><a href="pos/index.html" target="_blank" rel="noopener">Abrir POS de Luma ↗</a></div>
   <header class="site-header wrap" id="inicio">
     <a class="brand" href="#inicio" aria-label="Luma, inicio"><img src="logo.svg" alt="" width="42" height="42"><span>luma<span class="brand-dot">.</span></span></a>
     <nav aria-label="Navegación principal"><a href="#coleccion">Colección</a><a href="#local">El local</a><a href="#opiniones">Opiniones</a><a href="#contacto">Contacto</a></nav>
@@ -22,9 +23,9 @@
   </header>
 
   <main id="contenido">
-    <section class="hero" aria-labelledby="hero-title"><div class="hero-copy"><div class="hero-copy-inner"><p class="eyebrow">COLECCIÓN COTIDIANA / DEMO</p><h1 id="hero-title">Vestirte a tu manera.</h1><p>Prendas simples para combinar como quieras. Explorá la colección, elegí tu talle y armá un bolso de ejemplo.</p><a class="text-link" href="#coleccion">Explorar colección <span aria-hidden="true">↗</span></a></div><span class="hero-index">01 — 06 / PRENDAS PARA CADA DÍA</span></div><div class="hero-image"><img src="assets/hero.jpg" alt="Interior ilustrativo de una tienda de ropa con prendas en tonos naturales" width="1300" height="752" fetchpriority="high"></div></section>
+    <section class="hero" aria-labelledby="hero-title"><div class="hero-copy"><div class="hero-copy-inner"><p class="eyebrow">COLECCIÓN COTIDIANA / DEMO</p><h1 id="hero-title">Vestirte a tu manera.</h1><p>Prendas simples para combinar como quieras. Explorá la colección, elegí tu talle y armá un bolso de ejemplo.</p><a class="text-link" href="#coleccion">Explorar colección <span aria-hidden="true">↗</span></a></div><span class="hero-index"><span id="collection-size"></span> / PRENDAS PARA CADA DÍA</span></div><div class="hero-image"><img src="assets/hero.jpg" alt="Interior ilustrativo de una tienda de ropa con prendas en tonos naturales" width="1300" height="752" fetchpriority="high"></div></section>
 
-    <section class="collection wrap" id="coleccion" aria-labelledby="collection-title"><div class="section-heading"><div><p class="eyebrow">LA COLECCIÓN</p><h2 id="collection-title">Elegí lo que va con vos.</h2></div><p>Precios y talles de ejemplo. Tocá una prenda para ver su ficha y tres fotos antes de sumarla al bolso.</p></div><div id="filters" class="filters" role="group" aria-label="Filtrar productos"></div><p id="product-count" class="product-count" aria-live="polite"></p><div id="product-grid" class="product-grid"></div></section>
+    <section class="collection wrap" id="coleccion" aria-labelledby="collection-title"><div class="section-heading"><div><p class="eyebrow">LA COLECCIÓN</p><h2 id="collection-title">Elegí lo que va con vos.</h2></div><p>Tocá una prenda para verla de cerca y consultar los colores y talles disponibles.</p></div><div id="filters" class="filters" role="group" aria-label="Filtrar productos"></div><p id="product-count" class="product-count" aria-live="polite"></p><p id="catalog-message" role="status"></p><div id="product-grid" class="product-grid"></div></section>
 
     <section class="luma-place" id="local" aria-labelledby="luma-place-title"><div class="wrap luma-place-layout"><div class="luma-place-copy"><p class="eyebrow">UN ESPACIO PARA ELEGIR</p><h2 id="luma-place-title">Prendas para ver de cerca.</h2><p>El catálogo te ayuda a descubrir cada prenda; el local completa la experiencia para mirar telas, comparar talles y encontrar tu estilo. Fotografías ilustrativas de esta tienda de ejemplo.</p><a href="#contacto">Conocer cómo visitarnos <span aria-hidden="true">↗</span></a></div><div class="luma-place-gallery"><figure><img src="assets/fachada.jpg" alt="Exterior ilustrativo de una tienda de ropa" width="1100" height="734" loading="lazy"><figcaption>El frente · imagen de ejemplo</figcaption></figure><figure><img src="assets/hero.jpg" alt="Interior ilustrativo de la tienda de ropa" width="1300" height="752" loading="lazy"><figcaption>Dentro de la tienda · imagen de ejemplo</figcaption></figure></div></div></section>
 
