@@ -24,6 +24,7 @@ function refreshCollection() {
   const labels=[...new Set(products.map(p=>p.label))]
   categories=[{id:'todos',label:'Todo'},...labels.map(label=>({id:categoryCode(label),label}))]
   if (!categories.some(c=>c.id===activeCategory)) activeCategory='todos'
+  document.querySelector('#collection-size').textContent=String(products.length).padStart(2,'0')
   renderOffers()
   let changed=false
   for (const [id,item] of bag) {
@@ -86,7 +87,43 @@ const offers=document.querySelector('#ofertas')
 let featured=[]
 let slide=0
 
+let rotationTimer
+let paused=window.matchMedia('(prefers-reduced-motion: reduce)').matches
+let inView=false
+
+function scheduleRotation() {
+  clearTimeout(rotationTimer)
+  if (paused || !inView || featured.length<2 || document.hidden || productDialog.open || bagDialog.open) return
+  rotationTimer=setTimeout(()=>showSlide(slide+1),5000)
+}
+
+new IntersectionObserver(([entry])=>{
+  inView=entry.isIntersecting
+  scheduleRotation()
+}).observe(offers)
+document.addEventListener('visibilitychange',scheduleRotation)
+for (const dialog of [productDialog,bagDialog]) {
+  dialog.addEventListener('close',scheduleRotation)
+}
+offers.addEventListener('focusin',event=>{
+  if (event.target.matches(':focus-visible') && !event.target.closest('[data-rotation]')) {
+    setPaused(true)
+  }
+})
+
+function setPaused(value) {
+  paused=value
+  const button=offers.querySelector('[data-rotation]')
+  if (button) {
+    button.textContent=paused?'▶':'Ⅱ'
+    button.setAttribute('aria-label',paused?'Reanudar carrusel':'Pausar carrusel')
+    offers.querySelector('#spotlight').setAttribute('aria-live',paused?'polite':'off')
+  }
+  scheduleRotation()
+}
+
 function renderOffers() {
+  clearTimeout(rotationTimer)
   const inStock=products.filter(p=>p.variants.some(v=>v.stock))
   featured=inStock.filter(p=>p.promotion===30)
   if (!featured.length) featured=inStock.filter(p=>p.promotion)
@@ -105,14 +142,17 @@ function renderOffers() {
           </button>`).join('')}</div>
         <div class="arrows">
           <button data-step="-1" aria-label="Prenda anterior">←</button>
+          <button data-rotation></button>
           <button data-step="1" aria-label="Prenda siguiente">→</button>
         </div>
       </div>
     </div>`
   showSlide(slide)
+  setPaused(paused)
 }
 
 function showSlide(index) {
+  scheduleRotation()
   slide=(index+featured.length)%featured.length
   const p=featured[slide]
   const color=p.variants.find(v=>v.stock)?.color||p.colors[0]
@@ -123,7 +163,7 @@ function showSlide(index) {
     </button>
     <div class="campaign-copy">
       <p class="eyebrow">${p.promotion?'Ofertas de temporada':'Selección Luma'}</p>
-      <h1>${escapeText(p.name)}</h1>
+      <h2>${escapeText(p.name)}</h2>
       <div class="campaign-price">
         ${p.promotion?`<strong>${p.promotion}% OFF</strong><del>${money(p.listPrice)}</del>`:''}
         <b>${money(p.price)}</b>
@@ -149,8 +189,22 @@ function priceTag(p) {
   return `<span class="price-tag"><b>${money(p.price)}</b>${p.promotion?`<del>${money(p.listPrice)}</del><em>${p.promotion}% OFF</em>`:''}</span>`
 }
 
+const onlySale=document.querySelector('#only-sale')
+const order=document.querySelector('#sort-products')
+const sortBy={
+  low:(a,b)=>a.price-b.price,
+  high:(a,b)=>b.price-a.price,
+  discount:(a,b)=>b.promotion-a.promotion || (b.listPrice-b.price)-(a.listPrice-a.price),
+  name:(a,b)=>a.name.localeCompare(b.name,'es')
+}
+onlySale.addEventListener('change',renderProducts)
+order.addEventListener('change',renderProducts)
+
 function renderProducts() {
-  const visible=products.filter(p=>activeCategory==='todos'||p.category===activeCategory)
+  const visible=products.filter(p=>
+    (activeCategory==='todos'||p.category===activeCategory) && (!onlySale.checked||p.promotion)
+  )
+  if (sortBy[order.value]) visible.sort(sortBy[order.value])
   productCount.textContent=visible.length+' '+(visible.length===1?'artículo':'artículos')
   productGrid.innerHTML=visible.map(p=>`
     <button class="product-card" data-view="${p.id}" aria-haspopup="dialog">
@@ -161,7 +215,7 @@ function renderProducts() {
       <span class="card-name">${escapeText(p.name)}<span aria-hidden="true">+</span></span>
       ${priceTag(p)}
       ${p.colors.length>1?`<span class="color-count">${p.colors.length} colores</span>`:''}
-    </button>`).join('') || '<p>No hay productos para mostrar.</p>'
+    </button>`).join('') || '<p>No encontramos prendas con estos filtros.</p>'
 }
 
 let detailProduct, colorIndex, selectedIndex
@@ -173,7 +227,7 @@ function openProduct(id,opener) {
   productContent.innerHTML=`
     <div class="detail-layout">
       <div class="detail-gallery">
-        <img id="detail-main-image" alt="">
+        <div class="photo-frame"><img id="detail-main-image" alt=""></div>
         <div class="detail-thumbs" role="group" aria-label="Vistas de la prenda"></div>
       </div>
       <div class="detail-info">
@@ -195,16 +249,20 @@ function openProduct(id,opener) {
     </div>`
   const first=p.variants.find(v=>v.stock)
   chooseColor(first?p.colors.indexOf(first.color):0)
+  clearTimeout(rotationTimer)
   if (!productDialog.open) productDialog.showModal()
   productDialog.scrollTop=0
   closeProduct.focus()
 }
 
+const viewNames={worn:'En uso',image:'Prenda',back:'Dorso',zoom:'Ampliación',detail:'Detalle'}
 function showPhoto(view) {
   const p=detailProduct
   const main=productContent.querySelector('#detail-main-image')
-  main.src=p.photos[colorIndex][view]
-  main.alt=p.name+' · '+p.colors[colorIndex]
+  const photos=p.photos[colorIndex]
+  main.dataset.view=view
+  main.src=photos[view]||photos.image
+  main.alt=p.name+' · '+p.colors[colorIndex]+' · '+viewNames[view]
   productContent.querySelectorAll('[data-photo]').forEach(btn=>btn.setAttribute('aria-pressed',btn.dataset.photo===view))
 }
 
@@ -215,9 +273,11 @@ function chooseColor(i) {
   const photos=p.photos[i]
   productContent.querySelector('#chosen-color').textContent=color
   productContent.querySelectorAll('[data-tone]').forEach(btn=>btn.setAttribute('aria-pressed',Number(btn.dataset.tone)===i))
-  productContent.querySelector('.detail-thumbs').innerHTML=photos.worn?
-    `<button data-photo="worn"><img src="${photos.worn}" alt="">En uso</button>
-     <button data-photo="image"><img src="${photos.image}" alt="">Prenda</button>`:''
+  const views=photos.worn?['worn','image','back','zoom','detail']:['image','zoom','detail']
+  productContent.querySelector('.detail-thumbs').innerHTML=views.map(view=>
+    `<button data-photo="${view}" aria-label="${viewNames[view]}" title="${viewNames[view]}">
+       <img src="${photos[view]||photos.image}" alt="">
+     </button>`).join('')
   showPhoto(photos.worn?'worn':'image')
   const sizes=p.variants.flatMap((v,index)=>v.color===color?[index]:[])
   productContent.querySelector('#sizes').innerHTML=sizes.map(index=>{
@@ -278,6 +338,7 @@ function renderBag() {
 function openBag(opener) {
   bagOpener = opener;
   renderBag();
+  clearTimeout(rotationTimer)
   bagDialog.showModal();
   closeBag.focus();
 }
@@ -295,6 +356,7 @@ for (const container of [productGrid,offers]) {
     const button=event.target.closest('button')
     if (!button) return
     if (button.hasAttribute('data-view')) openProduct(button.dataset.view,button)
+    if (button.hasAttribute('data-rotation')) setPaused(!paused)
     if (button.hasAttribute('data-slide')) showSlide(Number(button.dataset.slide))
     if (button.hasAttribute('data-step')) showSlide(slide+Number(button.dataset.step))
   })
@@ -356,6 +418,7 @@ bagContent.addEventListener("click", event => {
 return {
   refresh:refreshCollection,
   close() {
+    clearTimeout(rotationTimer)
     productDialog.close()
     bagDialog.close()
   }
