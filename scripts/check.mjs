@@ -27,24 +27,36 @@ function read() {
 }
 const sample=runInNewContext(shared+'\ninitialProducts()')
 const products=read()
-assert.equal(products.length,16)
+assert.equal(products.length,19)
 assert.equal(new Set(products.map(p=>p.id)).size,products.length)
 for (const [index,p] of products.entries()) {
   assert.equal(p.name,sample[index].name)
-  assert.equal(p.price,sample[index].price)
+  assert.equal(p.listPrice,sample[index].price)
+  assert.equal(p.price,Math.round(p.listPrice*(100-p.promotion)/100))
+  for (const photo of p.photos) {
+    for (const file of Object.values(photo)) assert(statSync(join(root,file)).size>0)
+  }
   assert(statSync(join(root,p.image)).size>0)
   assert.deepEqual(JSON.parse(JSON.stringify(p.variants)),JSON.parse(JSON.stringify(sample[index].variants)))
   assert(!('cost' in p))
 }
+assert.equal(products.filter(p=>p.promotion===30).length,3)
+assert.equal(products[16].price,62930)
+const legacy=sample.slice(0,16)
+legacy.push({...sample[0],id:17,photo:null,name:'Personalizada'})
+const migrated=runInNewContext(shared+'\naddSeason({products:legacy})',{legacy})
+assert.equal(migrated.products.length,20)
+assert.equal(new Set(migrated.products.map(p=>p.id)).size,20)
+assert.equal(migrated.products[16].name,'Personalizada')
 sample[1].archived=true
 sample[0].price=14100
 sample[0].variants[0].stock=0
 sample[0].photo='" onerror="alert(1)'
 value=JSON.stringify({products:sample})
 const updated=read()
-assert.equal(updated.length,15)
+assert.equal(updated.length,18)
 assert(!updated.some(p=>p.id===products[1].id))
-assert.equal(updated[0].price,14100)
+assert.equal(updated[0].price,11985)
 assert.equal(updated[0].variants[0].stock,0)
 assert.equal(updated[0].image,'logo.svg')
-console.log('OK · catálogo, 16 imágenes, talles, precios, stock, bajas y recursos de ambas páginas')
+console.log('OK · catálogo, 19 prendas, fotos de uso y ofertas, talles, precios, stock, bajas y recursos de ambas páginas')

@@ -61,8 +61,8 @@ function stockRows() {
   $('#rows').innerHTML = filtered.map(({p,state})=>{
     return `<button class="record" data-action="${showArchived?'recover':'edit'}" data-id="${p.id}">
       ${photo(p)}<span><b>${esc(p.name)}</b><small>${sku(p)} · ${esc(p.category)}</small></span>
-      <span>Venta ${money(p.price)}<small>Costo ${money(p.cost)}</small></span>
-      <span class="${p.price<p.cost?'late':'green'}">${money(p.price-p.cost)}<small>Ganancia por unidad</small></span>
+      <span>Venta ${money(offerPrice(p))}${p.promotion?` · −${p.promotion}%`:""}<small>Costo ${money(p.cost)}</small></span>
+      <span class="${offerPrice(p)<p.cost?'late':'green'}">${money(offerPrice(p)-p.cost)}<small>Ganancia por unidad</small></span>
       <span class="unitCount">${stock(p)} un.</span>
       <span class="stockLabels">${showArchived?'Restaurar producto':stockLabels(state)}</span>${icon(showArchived?'RotateCcw':'Pencil',17)}</button>`
   }).join('') || '<p>No hay prendas con esos filtros.</p>'
@@ -102,7 +102,11 @@ function editProduct(id) {
     <label>Nombre<input name="name" maxlength="48" required pattern=".*\\S.*" value="${esc(p?.name||'')}"></label>
     <label>Categoría<input name="category" list="categories" maxlength="24" required value="${esc(p?.category||'')}"></label>
     <datalist id="categories">${categories.map(c=>`<option>${esc(c)}</option>`).join('')}</datalist>
-    <div class="pair"><label>Precio ($)${amountInput('price',p?.price,1)}</label><label>Costo unitario ($)${amountInput('cost',p?.cost)}</label></div>
+    <div class="pair"><label>Precio de lista ($)${amountInput('price',p?.price,1)}</label><label>Costo unitario ($)${amountInput('cost',p?.cost)}</label></div>
+    <div class="pair">
+      <label>Oferta en tienda y POS<select name="promotion">${[0,15,20,30].map(n=>`<option value="${n}" ${p?.promotion===n?'selected':''}>${n?n+' %':'Sin oferta'}</option>`).join('')}</select></label>
+      <label>Precio final<output id="promoPrice"></output></label>
+    </div>
     <div class="profitPreview"><div class="row">Ganancia por unidad <strong id="unitProfit"></strong></div>
       <div id="split"></div>
       <small id="unitMargin"></small></div>
@@ -120,7 +124,7 @@ function editProduct(id) {
       if (updated.some((v,i)=>updated.slice(0,i).some(u=>clean(u.color)===clean(v.color)&&clean(u.size)===clean(v.size))))
         throw Error('Hay un color y talle repetidos.')
       if (p && cart.some(i=>i.id===p.id)) throw Error('Quitá esta prenda de la venta actual para editarla.')
-      const product = {id:p?.id??db.products.length+1,photo:selectedPhoto(),name:name.trim(),category:category.trim(),cost:+cost,price:+price,variants:updated}
+      const product = {id:p?.id??db.products.length+1,photo:selectedPhoto(),name:name.trim(),category:category.trim(),cost:+cost,price:+price,promotion:+values.promotion,variants:updated}
       const products = p ? db.products.map(row=>row===p?product:row) : [product,...db.products]
       persist({...db,products})
       stockQuery=''
@@ -134,15 +138,17 @@ function editProduct(id) {
     try { retireProduct(p,true) } catch(error) { reportError(error) }
   }
   function previewMargin() {
-    const price = $('[name=price]').valueAsNumber
+    const base = $('[name=price]').valueAsNumber
+    const price = offerPrice({price:base,promotion:+$('[name=promotion]').value})
+    $('#promoPrice').textContent=base>0?money(price):'—'
     const cost = $('[name=cost]').valueAsNumber
     const valid = price>0 && cost>=0
     $('#unitProfit').textContent=valid?money(price-cost):'—'
     $('#split').innerHTML=valid?marginBar(price,cost):''
     $('#unitProfit').className=price<cost?'late':'green'
-    $('#unitMargin').textContent=valid?'Margen bruto del '+pct(100*(price-cost)/price)+' antes de descuentos.':'Completá el precio y el costo.'
+    $('#unitMargin').textContent=valid?'Margen bruto del '+pct(100*(price-cost)/price)+' al precio final.':'Completá el precio y el costo.'
   }
-  $('[name=price]').oninput = $('[name=cost]').oninput = previewMargin
+  $('[name=promotion]').onchange = $('[name=price]').oninput = $('[name=cost]').oninput = previewMargin
   previewMargin()
   function append(v) {
     const row=document.createElement('div')

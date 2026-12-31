@@ -215,6 +215,7 @@ function showRanking(items) {
 function productReport(id) {
   const {sales}=reportData(rangeFor(day,period))
   const p=productTotals(sales).find(p=>p.id===+id)
+  const price=offerPrice(p)
   const variants=new Map()
   for (const sale of sales) {
     for (const item of sale.items.filter(i=>i.id===p.id)) {
@@ -226,8 +227,8 @@ function productReport(id) {
     <div>${amounts([['Ventas con descuentos',p.revenue],['Costo de '+p.quantity+' unidades',p.costTotal]])}
     <div class="row grand">Ganancia bruta <strong>${money(p.profit)}</strong></div></div>
     <div class="profitPreview"><h4>Por unidad a precio actual</h4>
-    ${amounts([['Precio de venta',p.price],['Costo',p.cost],['Ganancia sin descuento',p.price-p.cost]])}
-    ${marginBar(p.price,p.cost)}</div>
+    ${amounts([['Precio de venta',price],['Costo',p.cost],['Ganancia por unidad',price-p.cost]])}
+    ${marginBar(price,p.cost)}</div>
     <section><h3>Unidades por color y talle</h3>
     ${[...variants].map(([key,n])=>`<div class="row amount">${esc(key)}<b>${n} un.</b></div>`).join('')||'<p>Sin ventas en el período.</p>'}</section>`)
 }
