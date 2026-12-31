@@ -18,32 +18,13 @@ let activeCategory = "todos";
 let bagOpener = null;
 let productOpener = null;
 
-function photosFor(product) {
-  return ['Prenda','Ampliación','Detalle'].map(label=>({
-    src:product.image, alt:product.name+' · '+label, label
-  }))
-}
-
-function optionsFor(product) {
-  return product.variants.map((v,i)=>`<option value="${i}" ${v.stock?'':'disabled'}>${escapeText(variantLabel(v))}${v.stock===0?' · Agotado':v.stock===1?' · Última unidad':''}</option>`).join('')
-}
-
-function selection(product,selector) {
-  const out = product.variants.every(v=>!v.stock)
-  return `<label for="${selector}">Color y talle</label>
-    <select id="${selector}" required ${out?'disabled':''}><option value="">${out?'Sin stock':'Elegí color y talle'}</option>${optionsFor(product)}</select>
-    <button type="button" class="add-button" data-add="${product.id}" ${out?'disabled':''}>
-      <span class="add-label">${out?'Agotado':addLabel(product.id)}</span><span class="add-icon" aria-hidden="true">${out?'':'+'}</span>
-    </button>`
-}
-
 function refreshCollection() {
   products=readCollection(db.products)
   productById=new Map(products.map(p=>[p.id,p]))
   const labels=[...new Set(products.map(p=>p.label))]
   categories=[{id:'todos',label:'Todo'},...labels.map(label=>({id:categoryCode(label),label}))]
   if (!categories.some(c=>c.id===activeCategory)) activeCategory='todos'
-  document.querySelector('#collection-size').textContent=String(products.length).padStart(2,'0')
+  renderOffers()
   let changed=false
   for (const [id,item] of bag) {
     const p=productById.get(item.id)
@@ -70,7 +51,7 @@ function refreshCollection() {
     else productDialog.close()
   }
   if (bagDialog.open) renderBag()
-  if (changed) showUpdate('Actualizamos tu bolso porque cambió el catálogo. Revisá el total.')
+  if (changed) showUpdate('Actualizamos tu carrito porque cambió el catálogo. Revisá el total.')
 }
 
 function showUpdate(message) {
@@ -78,37 +59,6 @@ function showUpdate(message) {
   const notice=document.querySelector('#catalog-message')
   notice.textContent=message
   if (bagDialog.open) bagContent.querySelector('.bag-note, .bag-empty span').textContent=message
-}
-
-function quantityFor(id) {
-  return [...bag.values()].filter(item => item.id === id).reduce((total, item) => total + item.quantity, 0);
-}
-
-function addLabel(id) {
-  return quantityFor(id) ? "Agregar otro" : "Agregar al bolso";
-}
-
-function syncAddButtons(id) {
-  document.querySelectorAll(`[data-add="${id}"]`).forEach(button => {
-    button.querySelector(".add-label").textContent = addLabel(id);
-    button.querySelector(".add-icon").textContent = "+";
-  });
-}
-
-function flashAdded(button, id) {
-  if (!button) return;
-  clearTimeout(button.feedbackTimer);
-  button.classList.remove("is-added");
-  void button.offsetWidth;
-  button.classList.add("is-added");
-  button.querySelector(".add-label").textContent = "¡Agregado al bolso!";
-  button.querySelector(".add-icon").textContent = "✓";
-  button.feedbackTimer = setTimeout(() => {
-    if (!button.isConnected) return;
-    button.classList.remove("is-added");
-    button.querySelector(".add-label").textContent = addLabel(id);
-    button.querySelector(".add-icon").textContent = "+";
-  }, 1500);
 }
 
 function money(value) {
@@ -132,77 +82,192 @@ function renderFilters() {
   filters.innerHTML = categories.map(category => `<button type="button" data-filter="${category.id}" class="${category.id === activeCategory ? "active" : ""}" aria-pressed="${category.id === activeCategory}">${escapeText(category.label)}</button>`).join("");
 }
 
-function renderProducts() {
-  const visible = products.filter(product => activeCategory === "todos" || product.category === activeCategory);
-  productCount.textContent = `${visible.length} ${visible.length === 1 ? "artículo" : "artículos"}`;
-  productGrid.innerHTML = visible.map(p=>`
-    <article class="product-card">
-      <button type="button" class="product-image" data-view="${p.id}" aria-label="Ver ficha de ${escapeText(p.name)}">
-        <img src="${p.image}" alt="" loading="lazy"><span class="product-code">${p.id}</span>
-        <span class="product-view-hint">Ver prenda y detalles <span aria-hidden="true">↗</span></span>
-      </button>
-      <div class="product-info"><p class="product-label">${escapeText(p.label)}</p>
-        <div class="product-name-row"><h3><button type="button" class="product-name-button" data-view="${p.id}">${escapeText(p.name)}</button></h3><strong>${money(p.price)}</strong></div>
-        <p class="product-color">Color: ${escapeText(p.colors)}</p>
-        ${selection(p,'size-'+p.id)}
-      </div>
-    </article>`).join('') || '<p>No hay productos para mostrar.</p>'
-}
+const offers=document.querySelector('#ofertas')
+let featured=[]
+let slide=0
 
-function addToBag(id, selector, button) {
-  const product=productById.get(id)
-  if (!product || !selector.reportValidity() || !selector.value) return
-  const index=Number(selector.value)
-  const variant=product.variants[index]
-  const code=id+'|'+index
-  const item=bag.get(code) || {id,index,name:product.name,price:product.price,size:variant.size,color:variant.color,quantity:0}
-  if (item.quantity>=variant.stock) {
-    selector.setCustomValidity('Ya agregaste todas las unidades disponibles de esta variante.')
-    selector.reportValidity()
-    selector.setCustomValidity('')
-    return
-  }
-  item.quantity++
-  bag.set(code,item)
-  updateCount()
-  actionStatus.textContent=product.name+', '+variantLabel(item)+', agregado al bolso.'
-  selector.value=''
-  syncAddButtons(id)
-  flashAdded(button,id)
-}
-
-function openProduct(id, opener) {
-  const product = productById.get(id);
-  if (!product) return;
-  productOpener = opener;
-  const photos = photosFor(product);
-  productContent.innerHTML = `
-    <div class="detail-layout">
-      <div class="detail-gallery">
-        <figure><img id="detail-main-image" src="${photos[0].src}" alt="${escapeText(photos[0].alt)}" width="760" height="1013"><figcaption id="detail-caption">${photos[0].label} · 1 de 3</figcaption></figure>
-        <div class="detail-thumbs" role="group" aria-label="Fotos de ${escapeText(product.name)}">${photos.map((photo, index) => `<button type="button" data-photo="${index}" aria-label="Ver foto ${index + 1}: ${photo.label}" aria-pressed="${index === 0}"><img src="${photo.src}" alt="" loading="lazy"><span>${photo.label}</span></button>`).join("")}</div>
-      </div>
-      <div class="detail-info"><p class="eyebrow">${escapeText(product.label)} / ${product.id}</p>
-        <h2 id="product-dialog-title">${escapeText(product.name)}</h2>
-        <strong class="detail-price">${money(product.price)}</strong>
-        <p class="detail-color">Color: ${escapeText(product.colors)}</p>
-        ${selection(product,'detail-size')}
-        <p class="detail-note">Producto, precio y disponibilidad ilustrativos. El bolso es una simulación.</p>
+function renderOffers() {
+  const inStock=products.filter(p=>p.variants.some(v=>v.stock))
+  featured=inStock.filter(p=>p.promotion===30)
+  if (!featured.length) featured=inStock.filter(p=>p.promotion)
+  if (!featured.length) featured=inStock.slice(0,3)
+  if (!featured.length) featured=products.slice(0,3)
+  offers.hidden=!featured.length
+  if (!featured.length) return
+  slide=slide%featured.length
+  offers.innerHTML=`
+    <div class="campaign wrap">
+      <div id="spotlight" aria-live="polite" aria-atomic="true"></div>
+      <div class="campaign-controls" ${featured.length===1?'hidden':''}>
+        <div class="previews">${featured.map((p,i)=>`
+          <button data-slide="${i}" aria-label="Mostrar ${escapeText(p.name)}">
+            <img alt="" src="${p.photos[0].worn||p.image}">
+          </button>`).join('')}</div>
+        <div class="arrows">
+          <button data-step="-1" aria-label="Prenda anterior">←</button>
+          <button data-step="1" aria-label="Prenda siguiente">→</button>
+        </div>
       </div>
     </div>`
+  showSlide(slide)
+}
+
+function showSlide(index) {
+  slide=(index+featured.length)%featured.length
+  const p=featured[slide]
+  const color=p.variants.find(v=>v.stock)?.color||p.colors[0]
+  const photos=p.photos[p.colors.indexOf(color)]
+  offers.querySelector('#spotlight').innerHTML=`
+    <button class="look" data-view="${p.id}" aria-label="Ver ${escapeText(p.name)}">
+      <img fetchpriority="high" src="${photos.worn||photos.image}" alt="${escapeText(p.name+' en '+color)}">
+    </button>
+    <div class="campaign-copy">
+      <p class="eyebrow">${p.promotion?'Ofertas de temporada':'Selección Luma'}</p>
+      <h1>${escapeText(p.name)}</h1>
+      <div class="campaign-price">
+        ${p.promotion?`<strong>${p.promotion}% OFF</strong><del>${money(p.listPrice)}</del>`:''}
+        <b>${money(p.price)}</b>
+      </div>
+      <button class="campaign-link" data-view="${p.id}">Ver prenda <span aria-hidden="true">↗</span></button>
+    </div>`
+  offers.querySelectorAll('[data-slide]').forEach((button,i)=>button.setAttribute('aria-pressed',i===slide))
+}
+
+let startTouch
+offers.addEventListener('touchstart',event=>{
+  startTouch=event.touches.length===1 && event.target.closest('.look')?event.touches[0]:null
+},{passive:true})
+offers.addEventListener('touchend',event=>{
+  if (!startTouch) return
+  const dx=event.changedTouches[0].clientX-startTouch.clientX
+  const dy=event.changedTouches[0].clientY-startTouch.clientY
+  startTouch=null
+  if (Math.abs(dx)>45 && Math.abs(dx)>Math.abs(dy)*1.5) showSlide(slide+(dx<0?1:-1))
+},{passive:true})
+
+function priceTag(p) {
+  return `<span class="price-tag"><b>${money(p.price)}</b>${p.promotion?`<del>${money(p.listPrice)}</del><em>${p.promotion}% OFF</em>`:''}</span>`
+}
+
+function renderProducts() {
+  const visible=products.filter(p=>activeCategory==='todos'||p.category===activeCategory)
+  productCount.textContent=visible.length+' '+(visible.length===1?'artículo':'artículos')
+  productGrid.innerHTML=visible.map(p=>`
+    <button class="product-card" data-view="${p.id}" aria-haspopup="dialog">
+      <span class="product-image">
+        <img src="${p.image}" alt="" loading="lazy">
+        ${p.variants.some(v=>v.stock)?'':'<span>Agotado</span>'}
+      </span>
+      <span class="card-name">${escapeText(p.name)}<span aria-hidden="true">+</span></span>
+      ${priceTag(p)}
+      ${p.colors.length>1?`<span class="color-count">${p.colors.length} colores</span>`:''}
+    </button>`).join('') || '<p>No hay productos para mostrar.</p>'
+}
+
+let detailProduct, colorIndex, selectedIndex
+function openProduct(id,opener) {
+  const p=productById.get(id)
+  if (!p) return
+  productOpener=opener
+  detailProduct=p
+  productContent.innerHTML=`
+    <div class="detail-layout">
+      <div class="detail-gallery">
+        <img id="detail-main-image" alt="">
+        <div class="detail-thumbs" role="group" aria-label="Vistas de la prenda"></div>
+      </div>
+      <div class="detail-info">
+        <p class="eyebrow">${escapeText(p.label)} / ${p.id}</p>
+        <h2 id="product-dialog-title">${escapeText(p.name)}</h2>
+        ${priceTag(p)}
+        <p>Color · <b id="chosen-color"></b></p>
+        <div class="choices" role="group" aria-label="Color">${p.colors.map((color,i)=>`
+          <button data-tone="${i}" aria-label="${escapeText(color)}" title="${escapeText(color)}">
+            <img src="${p.photos[i].image}" alt="">
+          </button>`).join('')}</div>
+        <p>Talle</p>
+        <div class="choices" role="group" id="sizes" aria-label="Talle"></div>
+        <div class="availability" role="status"></div>
+        <button class="add-button" data-add="${id}">Agregar al carrito <span aria-hidden="true">＋</span></button>
+        <button class="go-cart" hidden>Ver carrito →</button>
+        <small>Demo con precios y disponibilidad de ejemplo.</small>
+      </div>
+    </div>`
+  const first=p.variants.find(v=>v.stock)
+  chooseColor(first?p.colors.indexOf(first.color):0)
   if (!productDialog.open) productDialog.showModal()
-  closeProduct.focus();
+  productDialog.scrollTop=0
+  closeProduct.focus()
+}
+
+function showPhoto(view) {
+  const p=detailProduct
+  const main=productContent.querySelector('#detail-main-image')
+  main.src=p.photos[colorIndex][view]
+  main.alt=p.name+' · '+p.colors[colorIndex]
+  productContent.querySelectorAll('[data-photo]').forEach(btn=>btn.setAttribute('aria-pressed',btn.dataset.photo===view))
+}
+
+function chooseColor(i) {
+  const p=detailProduct
+  colorIndex=i
+  const color=p.colors[i]
+  const photos=p.photos[i]
+  productContent.querySelector('#chosen-color').textContent=color
+  productContent.querySelectorAll('[data-tone]').forEach(btn=>btn.setAttribute('aria-pressed',Number(btn.dataset.tone)===i))
+  productContent.querySelector('.detail-thumbs').innerHTML=photos.worn?
+    `<button data-photo="worn"><img src="${photos.worn}" alt="">En uso</button>
+     <button data-photo="image"><img src="${photos.image}" alt="">Prenda</button>`:''
+  showPhoto(photos.worn?'worn':'image')
+  const sizes=p.variants.flatMap((v,index)=>v.color===color?[index]:[])
+  productContent.querySelector('#sizes').innerHTML=sizes.map(index=>{
+    const v=p.variants[index]
+    return `<button data-size="${index}" ${v.stock?'':'disabled'}>${escapeText(v.size)}</button>`
+  }).join('')
+  selectSize(sizes.length===1 && p.variants[sizes[0]].stock?sizes[0]:null)
+}
+
+function lineKey(p,v) {
+  return encodeURIComponent(JSON.stringify([p.id,v.color,v.size]))
+}
+
+function selectSize(index,added=false) {
+  const p=detailProduct
+  selectedIndex=index
+  const v=p.variants[index]
+  productContent.querySelectorAll('[data-size]').forEach(btn=>btn.setAttribute('aria-pressed',Number(btn.dataset.size)===index))
+  const available=p.variants.some(v=>v.color===p.colors[colorIndex]&&v.stock)
+  const left=v?v.stock-(bag.get(lineKey(p,v))?.quantity||0):0
+  let message=available?'Elegí tu talle':'Sin stock en este color'
+  if (v) message=left===0?'Todo el stock disponible está en tu carrito':left===1?'Última unidad disponible':left+' unidades disponibles'
+  productContent.querySelector('.availability').textContent=(added?'¡Agregado al carrito! · ':'')+message
+  productContent.querySelector('[data-add]').disabled=!left
+  productContent.querySelector('.go-cart').hidden=!bag.size
+}
+
+function addToBag() {
+  const p=detailProduct
+  const v=p.variants[selectedIndex]
+  if (!v) return
+  const key=lineKey(p,v)
+  const item=bag.get(key)||{id:p.id,index:selectedIndex,name:p.name,price:p.price,size:v.size,color:v.color,quantity:0}
+  if (item.quantity>=v.stock) return
+  item.quantity++
+  bag.set(key,item)
+  updateCount()
+  selectSize(selectedIndex,true)
+  actionStatus.textContent=p.name+', '+variantLabel(item)+', agregado al carrito.'
 }
 
 function renderBag() {
   if (!bag.size) {
-    bagContent.innerHTML = `<div class="bag-empty"><p>Tu bolso está vacío.</p><span>Elegí una prenda y su talle para empezar.</span><button type="button" id="back-to-collection">Ver colección</button></div>`;
+    bagContent.innerHTML = `<div class="bag-empty"><p>Tu carrito está vacío.</p><span>Elegí una prenda y su talle para empezar.</span><button type="button" id="back-to-collection">Ver colección</button></div>`;
     return;
   }
   bagContent.innerHTML = `
     <ul class="bag-items">${[...bag].map(([key, item]) => {
       const product = productById.get(item.id);
-      return `<li><img src="${product.image}" alt="" width="76" height="90"><div class="bag-item-info"><strong>${escapeText(product.name)}</strong><span>Color ${escapeText(item.color)} · Talle ${escapeText(item.size)}</span><small>${money(product.price)} c/u</small></div><div class="bag-item-actions"><strong>${money(product.price * item.quantity)}</strong><div class="quantity"><button type="button" data-dec="${key}" aria-label="Quitar una unidad de ${escapeText(product.name)}, talle ${escapeText(item.size)}">−</button><span>${item.quantity}</span><button type="button" data-inc="${key}" ${item.quantity>=product.variants[item.index].stock?"disabled":""} aria-label="Agregar una unidad de ${escapeText(product.name)}, talle ${escapeText(item.size)}">+</button></div></div></li>`;
+      return `<li><img src="${product.photos[product.colors.indexOf(item.color)].image}" alt="" width="76" height="90"><div class="bag-item-info"><strong>${escapeText(product.name)}</strong><span>Color ${escapeText(item.color)} · Talle ${escapeText(item.size)}</span><small>${money(product.price)} c/u</small></div><div class="bag-item-actions"><strong>${money(product.price * item.quantity)}</strong><div class="quantity"><button type="button" data-dec="${key}" aria-label="Quitar una unidad de ${escapeText(product.name)}, talle ${escapeText(item.size)}">−</button><span>${item.quantity}</span><button type="button" data-inc="${key}" ${item.quantity>=product.variants[item.index].stock?"disabled":""} aria-label="Agregar una unidad de ${escapeText(product.name)}, talle ${escapeText(item.size)}">+</button></div></div></li>`;
     }).join("")}</ul>
     <p class="bag-total"><span>Total ilustrativo</span><strong>${money(bagTotal())}</strong></p>
     <p class="bag-note">Talles, precios y disponibilidad son de ejemplo. No se realiza ningún pago.</p>
@@ -225,31 +290,30 @@ filters.addEventListener("click", event => {
   renderProducts();
   [...filters.children].find(btn=>btn.dataset.filter===activeCategory)?.focus()
 });
-productGrid.addEventListener("click", event => {
-  const view = event.target.closest("[data-view]");
-  if (view) { openProduct(view.dataset.view, view); return; }
-  const button = event.target.closest("[data-add]");
-  if (button) addToBag(button.dataset.add, button.closest(".product-info").querySelector("select"), button);
-});
-productContent.addEventListener("click", event => {
-  const photoButton = event.target.closest("[data-photo]");
-  if (photoButton) {
-    const product = productById.get(productContent.querySelector("[data-add]").dataset.add);
-    const photos = photosFor(product);
-    const index = Number(photoButton.dataset.photo);
-    productContent.querySelector("#detail-main-image").dataset.zoom=index
-    productContent.querySelector("#detail-main-image").src = photos[index].src;
-    productContent.querySelector("#detail-main-image").alt = photos[index].alt;
-    productContent.querySelector("#detail-caption").textContent = `${photos[index].label} · ${index + 1} de 3`;
-    productContent.querySelectorAll("[data-photo]").forEach(button => button.setAttribute("aria-pressed", String(button === photoButton)));
-    return;
+for (const container of [productGrid,offers]) {
+  container.addEventListener('click',event=>{
+    const button=event.target.closest('button')
+    if (!button) return
+    if (button.hasAttribute('data-view')) openProduct(button.dataset.view,button)
+    if (button.hasAttribute('data-slide')) showSlide(Number(button.dataset.slide))
+    if (button.hasAttribute('data-step')) showSlide(slide+Number(button.dataset.step))
+  })
+}
+productContent.addEventListener('click',event=>{
+  const button=event.target.closest('button')
+  if (!button) return
+  if (button.hasAttribute('data-photo')) showPhoto(button.dataset.photo)
+  if (button.hasAttribute('data-tone')) chooseColor(Number(button.dataset.tone))
+  if (button.hasAttribute('data-size')) selectSize(Number(button.dataset.size))
+  if (button.hasAttribute('data-add')) addToBag()
+  if (button.matches('.go-cart')) {
+    productDialog.close()
+    openBag(productOpener)
   }
-  const addButton = event.target.closest("[data-add]");
-  if (addButton) addToBag(addButton.dataset.add, productContent.querySelector("#detail-size"), addButton);
-});
+})
 closeProduct.addEventListener("click", () => productDialog.close());
 productDialog.addEventListener("click", event => { if (event.target === productDialog) productDialog.close(); });
-productDialog.addEventListener("close", () => productOpener?.focus());
+productDialog.addEventListener("close", () => { if (!bagDialog.open) productOpener?.focus() });
 document.querySelectorAll("[data-open-bag]").forEach(button => button.addEventListener("click", () => openBag(button)));
 closeBag.addEventListener("click", () => bagDialog.close());
 bagDialog.addEventListener("click", event => { if (event.target === bagDialog) bagDialog.close(); });
@@ -266,7 +330,7 @@ bagContent.addEventListener("click", event => {
     item.quantity += increase ? 1 : -1;
     if (item.quantity < 1) bag.delete(key);
     updateCount();
-    syncAddButtons(item.id);
+
     renderBag();
     const target = [...bagContent.querySelectorAll(increase ? "[data-inc]" : "[data-dec]")].find(button => (increase ? button.dataset.inc : button.dataset.dec) === key);
     (target || closeBag).focus();

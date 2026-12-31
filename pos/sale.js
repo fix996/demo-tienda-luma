@@ -42,7 +42,7 @@ function drawProducts() {
   $('#products').innerHTML = rows.map(p=>`
     <button data-action="choose" data-id="${p.id}" class="product" ${left(p)?'':'disabled'}>
       ${photo(p)}
-      <span class="caption"><span><strong>${esc(p.name)}</strong><b>${money(p.price)}</b></span>
+      <span class="caption"><span><strong>${esc(p.name)}</strong><b>${money(offerPrice(p))}</b></span>
         ${left(p)?icon('Plus',17):'<small>Agotado</small>'}
       </span>
     </button>`).join('') || `<div class="empty">No encontramos productos.<button data-action="clearFilters">Ver todos</button></div>`
@@ -56,7 +56,7 @@ function choose(id) {
   let selected = first
   let color = first.color
   let qty = 1
-  popup('Agregar producto',`<div class="item">${photo(p)}<div><h3>${esc(p.name)}</h3>${money(p.price)} · ${sku(p)}</div></div>
+  popup('Agregar producto',`<div class="item">${photo(p)}<div><h3>${esc(p.name)}</h3>${money(offerPrice(p))} · ${sku(p)}</div></div>
     <section id="variants"></section><div id="quantity"></div>
     <button class="primary" id="add"></button>`,()=>{
       if (qty>available(p,selected)) throw Error('Stock insuficiente')
@@ -80,7 +80,7 @@ function choose(id) {
     const limit = available(p,selected)
     $('#quantity').innerHTML=`<div class="row">${stepper(qty,limit)}<small>${limit===1?'Última unidad':limit+' disponibles'}</small></div>
       <div aria-live="polite">${stockNotice(p,selected,limit-qty)}</div>`
-    $('#add').textContent='Agregar · '+money(qty*p.price)
+    $('#add').textContent='Agregar · '+money(qty*offerPrice(p))
   }
   $('#variants').onclick = event=>{
     const option = event.target.closest('button')

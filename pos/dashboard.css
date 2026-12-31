@@ -168,3 +168,5 @@ dialog form>p,dialog .row.amount span{overflow-wrap:anywhere}
   .alertBox{padding:9px}
   .deudas .amount{flex-wrap:wrap}
 }
+
+#promoPrice { display:block; padding:12px 0; font-size:17px; color:var(--green); font-weight:700; }

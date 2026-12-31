@@ -52,7 +52,7 @@ function sample(archive=false) {
     const cash = sum(sales.filter(s => s.date===date && s.method==='Efectivo'),s=>s.amount)
     sessions[date] = {opening:20000, moves:[], counted:live ? null : 20000+cash}
   }
-  return {products, sales, sessions, decemberDemo:true}
+  return {products, sales, sessions, lumaSeason:true, decemberDemo:true}
 }
 
 // Las primeras demos solo traían dos semanas. Un día con caja, incluso sin ventas,
@@ -73,7 +73,7 @@ function completeDecember(data) {
 }
 
 function line(p,v,qty) {
-  return {id:p.id,name:p.name,price:p.price,cost:p.cost,photo:Number.isInteger(p.photo)?p.photo:null,color:v.color,size:v.size,qty}
+  return {id:p.id,name:p.name,price:offerPrice(p),cost:p.cost,photo:Number.isInteger(p.photo)?p.photo:null,color:v.color,size:v.size,qty}
 }
 const same = (a,b) => a.color===b.color && a.size===b.size
 const visibleProducts = () => db.products.filter(p=>!p.archived)
@@ -111,12 +111,12 @@ function restore() {
     document.querySelector('#warning').textContent = 'No se pudo leer el almacenamiento. Modo temporal, los cambios se pierden al recargar.'
     return
   }
-  const completed=completeDecember(db)
+  const completed=addSeason(completeDecember(db))
   if (completed!==db) {
     try {
       persist(completed)
     } catch {
-      document.querySelector('#warning').textContent = 'No se pudo completar diciembre. Recargá la demo con una sola pestaña abierta.'
+      document.querySelector('#warning').textContent = 'No se pudo actualizar el catálogo de ejemplo. Recargá la demo con una sola pestaña abierta.'
     }
   }
 }
@@ -143,7 +143,7 @@ function saveSale(items,discount,method,options={}) {
   for (const item of items) {
     const p = next.products.find(p=>p.id===item.id)
     const v = p?.variants.find(v=>same(v,item))
-    if (!v || p.archived || p.price !== item.price || p.cost!==item.cost || !Number.isInteger(item.qty) || item.qty<1 || v.stock<item.qty)
+    if (!v || p.archived || offerPrice(p) !== item.price || p.cost!==item.cost || !Number.isInteger(item.qty) || item.qty<1 || v.stock<item.qty)
       throw Error('Revisá el precio y el stock de la venta.')
     v.stock -= item.qty
   }
