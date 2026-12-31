@@ -92,11 +92,22 @@ function showCover(index) {
   coverIndex=(index+slides.length)%slides.length
   const number=slides[coverIndex]
   const p=products.find(item=>item.campaign===number && item.variants.some(v=>v.color===item.coverColor&&v.stock))
-  const img=hero.querySelector('.hero-art')
+  const img=hero.querySelector('.hero-art:last-of-type')
   const nextImage='assets/editorial-'+number+'.webp'
-  if (img.getAttribute('src')!==nextImage) img.src=nextImage
-  hero.querySelector('.hero-step b').textContent='0'+(coverIndex+1)
-  hero.style.setProperty('--read',(coverIndex+1)*100/slides.length+'%')
+  if (img.getAttribute('src')!==nextImage) {
+    const next=img.cloneNode()
+    next.src=nextImage
+    next.decode().then(()=>{
+      if (slides[coverIndex]!==number || !img.isConnected) return
+      if (reducedMotion.matches) {
+        img.replaceWith(next)
+        return
+      }
+      img.after(next)
+      const fade=next.animate({opacity:[0,1]},{duration:850,easing:'ease-in-out'})
+      fade.onfinish=()=>img.remove()
+    }).catch(()=>console.warn("No se pudo cargar la foto de portada"))
+  }
   coverLink.hidden=!p
   if (p) {
     coverLink.dataset.view=p.id
@@ -104,7 +115,6 @@ function showCover(index) {
   }
 }
 
-hero.querySelectorAll('[data-hero]').forEach(btn=>btn.onclick=()=>showCover(coverIndex+Number(btn.dataset.hero)))
 coverLink.addEventListener('click',()=>openProduct(coverLink.dataset.view,coverLink))
 
 const header=document.querySelector('.luma-header')
@@ -148,40 +158,51 @@ const offers=document.querySelector('#ofertas')
 let featured=[]
 let slide=0
 
-let rotationTimer
-let paused=window.matchMedia('(prefers-reduced-motion: reduce)').matches
-let inView=false
-
-function scheduleRotation() {
-  clearTimeout(rotationTimer)
-  if (paused || !inView || featured.length<=lookCount() || document.hidden || productDialog.open || bagDialog.open) return
-  rotationTimer=setTimeout(()=>showSlide(slide+1),5000)
-}
-
-new IntersectionObserver(([entry])=>{
-  inView=entry.isIntersecting
-  scheduleRotation()
-}).observe(offers)
-document.addEventListener('visibilitychange',scheduleRotation)
-for (const dialog of [productDialog,bagDialog]) {
-  dialog.addEventListener('close',scheduleRotation)
-}
-offers.addEventListener('focusin',event=>{
-  if (event.target.matches(':focus-visible') && !event.target.closest('[data-rotation]')) {
-    setPaused(true)
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
+const slideDuration=3000
+function autoRotate(section,advance) {
+  let timer, inView=false
+  function schedule() {
+    clearTimeout(timer)
+    if (!inView || document.hidden || reducedMotion.matches || productDialog.open || bagDialog.open ||
+        section.hidden || section.contains(document.activeElement)) return
+    timer=setTimeout(()=>{
+      advance(1)
+      schedule()
+    },slideDuration)
   }
+  new IntersectionObserver(([entry])=>{
+    inView=entry.isIntersecting
+    schedule()
+  }).observe(section)
+  for (const dialog of [productDialog,bagDialog]) {
+    dialog.addEventListener('close',schedule)
+  }
+  section.addEventListener('keydown',event=>{
+    if (event.key!=='ArrowRight' && event.key!=='ArrowLeft') return
+    const card=event.target.closest('.look')
+    if (!card && event.target!==coverLink) return
+    event.preventDefault()
+    if (card && featured.length<=lookCount()) return
+    const spot=card?[...card.parentNode.children].indexOf(card):0
+    advance(event.key==='ArrowRight'?1:-1)
+    if (card) {
+      const track=section.querySelector('#spotlight')
+      const moveFocus=()=>track.children[spot]?.focus({preventScroll:true})
+      if (shift) shift.addEventListener('finish',moveFocus,{once:true})
+      else moveFocus()
+    }
+  })
+  section.addEventListener('focusin',schedule)
+  section.addEventListener('focusout',()=>queueMicrotask(schedule))
+  document.addEventListener('visibilitychange',schedule)
+  reducedMotion.addEventListener('change',schedule)
+  return schedule
+}
+const resetCover=autoRotate(hero,step=>showCover(coverIndex+step))
+const resetOffers=autoRotate(offers,step=>{
+  if (featured.length>lookCount()) showSlide(slide+step)
 })
-
-function setPaused(value) {
-  paused=value
-  const button=offers.querySelector('[data-rotation]')
-  if (button) {
-    button.textContent=paused?'▶':'Ⅱ'
-    button.setAttribute('aria-label',paused?'Reanudar carrusel':'Pausar carrusel')
-    offers.querySelector('#spotlight').setAttribute('aria-live',paused?'polite':'off')
-  }
-  scheduleRotation()
-}
 
 function offerCard(p) {
   const first=p.variants.find(v=>v.stock)
@@ -200,8 +221,8 @@ function offerCard(p) {
 }
 
 function renderOffers() {
-  clearTimeout(rotationTimer)
   showCover(coverIndex)
+  resetCover()
   const inStock=products.filter(p=>p.variants.some(v=>v.stock))
   featured=inStock.filter(p=>p.promotion).sort((a,b)=>b.promotion-a.promotion)
   const onSale=featured.length>0
@@ -215,21 +236,12 @@ function renderOffers() {
     <div class="campaign wrap">
       <div class="campaign-head">
         <h2>${onSale?'Ofertas de temporada':'Selección Luma'}</h2>
-        <a href="#coleccion" data-all-offers>Ver todas ↗</a>
-        <div class="arrows">
-          <button class="circle" data-step="-1" aria-label="Prenda anterior">←</button>
-          <button class="circle" data-step="1" aria-label="Prenda siguiente">→</button>
-        </div>
+        <a href="#coleccion" data-all-offers>${onSale?'Ver todas las ofertas':'Ver la colección'}</a>
       </div>
-      <div id="spotlight" aria-atomic="true"></div>
-      <div class="campaign-controls">
-        <div class="previews">${featured.map((p,i)=>`
-          <button data-slide="${i}" aria-label="Mostrar ${escapeText(p.name)}"></button>`).join('')}</div>
-        <button class="circle" data-rotation></button>
-      </div>
+      <div class="offer-window"><div id="spotlight"></div></div>
     </div>`
   showSlide(slide)
-  setPaused(paused)
+  resetOffers()
 }
 
 const singleLook=matchMedia('(max-width:700px)')
@@ -240,17 +252,36 @@ function lookCount() {
 for (const query of [singleLook,doubleLook]) {
   query.addEventListener('change',()=>{ if(featured.length) showSlide(slide) })
 }
+let shift
 function showSlide(index) {
-  slide=(index+featured.length)%featured.length
   const count=lookCount()
-  const row=Array.from({length:count},(_,i)=>featured[(slide+i)%featured.length])
   const box=offers.querySelector('#spotlight')
+  const step=index-slide
+  slide=(index+featured.length)%featured.length
+  const itemAt=i=>featured[(slide+i)%featured.length]
   box.style.setProperty('--columns',count)
-  box.innerHTML=row.map(offerCard).join('')
-  offers.querySelector('.campaign-controls').hidden=count>=featured.length
-  offers.querySelector('.arrows').hidden=count>=featured.length
-  offers.querySelectorAll('[data-slide]').forEach((button,i)=>button.setAttribute('aria-pressed',i===slide))
-  scheduleRotation()
+  if (shift) {
+    shift.cancel()
+    shift=null
+  }
+  if (Math.abs(step)!==1 || box.children.length!==count || reducedMotion.matches || count===featured.length) {
+    box.innerHTML=Array.from({length:count},(_,i)=>offerCard(itemAt(i))).join('')
+    return
+  }
+
+  // Sumamos una prenda al borde y desplazamos las que ya están visibles.
+  const forward=step>0
+  box.insertAdjacentHTML(forward?'beforeend':'afterbegin',offerCard(itemAt(forward?count-1:0)))
+  const extra=forward?box.firstElementChild:box.lastElementChild
+  extra.inert=true
+  const distance=box.children[1].offsetLeft-box.children[0].offsetLeft
+  const offset='translateX(-'+distance+'px)'
+  const frames=forward?['none',offset]:[offset,'none']
+  shift=box.animate({transform:frames},{duration:640,easing:'cubic-bezier(.22,.7,.28,1)'})
+  shift.onfinish=()=>{
+    extra.remove()
+    shift=null
+  }
 }
 
 offers.addEventListener('click',event=>{
@@ -276,8 +307,14 @@ function enableSwipe(section,target,move) {
     if (Math.abs(dx)>45 && Math.abs(dx)>Math.abs(dy)*1.5) move(dx<0?1:-1)
   },{passive:true})
 }
-enableSwipe(offers,'.look',step=>showSlide(slide+step))
-enableSwipe(hero,'.hero',step=>showCover(coverIndex+step))
+enableSwipe(offers,'.look',step=>{
+  showSlide(slide+step)
+  resetOffers()
+})
+enableSwipe(hero,'.hero',step=>{
+  showCover(coverIndex+step)
+  resetCover()
+})
 
 function priceTag(p) {
   return `<span class="price-tag"><b>${money(p.price)}</b>${p.promotion?`<del>${money(p.listPrice)}</del><em>${p.promotion}% OFF</em>`:''}</span>`
@@ -351,7 +388,6 @@ function openProduct(id,opener) {
   const campaignColor=opener===coverLink && p.variants.find(v=>v.color===p.coverColor&&v.stock)
   const first=campaignColor||p.variants.find(v=>v.stock)
   chooseColor(first?p.colors.indexOf(first.color):0)
-  clearTimeout(rotationTimer)
   if (!productDialog.open) productDialog.showModal()
   productDialog.scrollTop=0
   closeProduct.focus()
@@ -440,7 +476,6 @@ function renderBag() {
 function openBag(opener) {
   bagOpener = opener;
   renderBag();
-  clearTimeout(rotationTimer)
   bagDialog.showModal();
   closeBag.focus();
 }
@@ -458,9 +493,9 @@ for (const container of [productGrid,offers]) {
     const button=event.target.closest('button')
     if (!button) return
     if (button.hasAttribute('data-view')) openProduct(button.dataset.view,button)
-    if (button.hasAttribute('data-rotation')) setPaused(!paused)
-    if (button.hasAttribute('data-slide')) showSlide(Number(button.dataset.slide))
-    if (button.hasAttribute('data-step')) showSlide(slide+Number(button.dataset.step))
+
+
+
   })
 }
 productContent.addEventListener('click',event=>{
@@ -520,7 +555,6 @@ bagContent.addEventListener("click", event => {
 return {
   refresh:refreshCollection,
   close() {
-    clearTimeout(rotationTimer)
     productDialog.close()
     bagDialog.close()
   }

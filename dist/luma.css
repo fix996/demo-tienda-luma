@@ -3,7 +3,7 @@
 .luma-header{border-bottom:1px solid #dedbd4;background:#f7f5f0;color:#25231f}
 .luma-bar{max-width:1344px;padding:0 32px;margin:auto;min-height:84px;display:flex;gap:32px;align-items:center;box-sizing:border-box}
 .luma-brand{display:flex;align-items:center;font:750 31px/1 Arial,sans-serif;letter-spacing:-.09em;color:#282421;text-decoration:none}
-.brand-arc{width:1.25em;height:auto;margin-right:.36em}
+.luma-brand img{width:1.14em;height:auto;margin-right:.25em}
 #nav-toggle{display:none}
 body[data-mode="business"] .luma-brand{font-family:Geist,Arial,sans-serif;letter-spacing:-.065em}
 .luma-brand span{color:#8c5f42}
@@ -49,7 +49,6 @@ body[data-mode="business"] .cartEmpty img{filter:grayscale(1) sepia(.7) saturate
 @media(max-width:680px){
   .luma-bar,body[data-mode="business"] .luma-bar{min-height:unset;flex-wrap:wrap;justify-content:space-between;padding:12px 17px;gap:10px}
   .luma-brand{font-size:27px}
-  .luma-brand img{width:34px;height:34px;margin-right:6px}
   .luma-switch{order:3;width:100%;display:grid;grid-template-columns:1fr 1fr;margin:0}
   .luma-switch a{min-height:36px;font-size:13px;flex-direction:row;gap:7px}
   #account{gap:9px}
