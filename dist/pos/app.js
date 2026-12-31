@@ -55,7 +55,7 @@ function changeView(atRegister) {
       else link.removeAttribute('aria-current')
     }
   }
-  $('[name="theme-color"]').content=atRegister?'#6944ec':'#f7f5f0'
+  $('[name="theme-color"]').content=atRegister?'#583823':'#fcf9f3'
 }
 function render() {
   chartObserver?.disconnect()

@@ -83,6 +83,67 @@ function renderFilters() {
   filters.innerHTML = categories.map(category => `<button type="button" data-filter="${category.id}" class="${category.id === activeCategory ? "active" : ""}" aria-pressed="${category.id === activeCategory}">${escapeText(category.label)}</button>`).join("");
 }
 
+const hero=document.querySelector('#inicio')
+const coverLink=hero.querySelector('.hero-shop')
+const slides=[18,17,19]
+let coverIndex=0
+
+function showCover(index) {
+  coverIndex=(index+slides.length)%slides.length
+  const number=slides[coverIndex]
+  const p=products.find(item=>item.campaign===number && item.variants.some(v=>v.color===item.coverColor&&v.stock))
+  const img=hero.querySelector('.hero-art')
+  const nextImage='assets/editorial-'+number+'.webp'
+  if (img.getAttribute('src')!==nextImage) img.src=nextImage
+  hero.querySelector('.hero-step b').textContent='0'+(coverIndex+1)
+  hero.style.setProperty('--read',(coverIndex+1)*100/slides.length+'%')
+  coverLink.hidden=!p
+  if (p) {
+    coverLink.dataset.view=p.id
+    coverLink.innerHTML=`<img alt="" src="${p.photos[p.colors.indexOf(p.coverColor)].image}"><span>${escapeText(p.name)} ↗<small>${money(p.price)}</small></span>`
+  }
+}
+
+hero.querySelectorAll('[data-hero]').forEach(btn=>btn.onclick=()=>showCover(coverIndex+Number(btn.dataset.hero)))
+coverLink.addEventListener('click',()=>openProduct(coverLink.dataset.view,coverLink))
+
+const header=document.querySelector('.luma-header')
+const toggle=document.querySelector('#nav-toggle')
+function menu(open) {
+  header.classList.toggle('menu-open',open)
+  toggle.setAttribute('aria-expanded',String(open))
+  toggle.setAttribute('aria-label',open?'Cerrar menú':'Abrir menú')
+}
+toggle.addEventListener('click',()=>menu(!header.classList.contains('menu-open')))
+document.addEventListener('click',event=>{
+  if (!event.target.closest('#nav-toggle')) menu(false)
+})
+document.addEventListener('keydown',event=>{
+  if (event.key==='Escape' && header.classList.contains('menu-open')) {
+    menu(false)
+    toggle.focus()
+  }
+})
+document.querySelector('#shop-menu').addEventListener('focusout',event=>{
+  if (!header.contains(event.relatedTarget)) menu(false)
+})
+function updateHeader() {
+  header.classList.toggle('scrolled',window.scrollY>32)
+}
+window.addEventListener('scroll',updateHeader,{passive:true})
+updateHeader()
+
+const quotes=[
+  'Me gustó poder mirar los talles y las fotos antes de pasar por el local.',
+  'Encontré una remera que puedo combinar con casi todo lo que tengo.',
+  'Pude comparar los colores de la campera y elegir tranquila.'
+]
+let quote=0
+document.querySelectorAll('[data-review]').forEach(btn=>btn.addEventListener('click',()=>{
+  quote=(quote+Number(btn.dataset.review)+quotes.length)%quotes.length
+  document.querySelector('#opiniones blockquote').textContent='“'+quotes[quote]+'”'
+}))
+
 const offers=document.querySelector('#ofertas')
 let featured=[]
 let slide=0
@@ -93,7 +154,7 @@ let inView=false
 
 function scheduleRotation() {
   clearTimeout(rotationTimer)
-  if (paused || !inView || featured.length<2 || document.hidden || productDialog.open || bagDialog.open) return
+  if (paused || !inView || featured.length<=lookCount() || document.hidden || productDialog.open || bagDialog.open) return
   rotationTimer=setTimeout(()=>showSlide(slide+1),5000)
 }
 
@@ -122,73 +183,109 @@ function setPaused(value) {
   scheduleRotation()
 }
 
+function offerCard(p) {
+  const first=p.variants.find(v=>v.stock)
+  const photo=p.photos[p.colors.indexOf(first.color)]
+  const campaign=p.campaign && first.color===p.coverColor
+  const src=campaign?'assets/oferta-'+p.campaign+'.webp':photo.worn||photo.image
+  return `<button class="look" data-view="${p.id}" aria-haspopup="dialog">
+    <img loading="lazy" src="${src}" alt="">
+    ${p.promotion?`<span class="off">−${p.promotion}%</span>`:''}
+    <span class="look-copy">
+      <span class="look-name">${escapeText(p.name)}</span>
+      <b>${money(p.price)}</b> ${p.promotion?`<del>${money(p.listPrice)}</del>`:''}
+    </span>
+    <span class="circle" aria-hidden="true">+</span>
+  </button>`
+}
+
 function renderOffers() {
   clearTimeout(rotationTimer)
+  showCover(coverIndex)
   const inStock=products.filter(p=>p.variants.some(v=>v.stock))
-  featured=inStock.filter(p=>p.promotion===30)
-  if (!featured.length) featured=inStock.filter(p=>p.promotion)
-  if (!featured.length) featured=inStock.slice(0,3)
-  if (!featured.length) featured=products.slice(0,3)
+  featured=inStock.filter(p=>p.promotion).sort((a,b)=>b.promotion-a.promotion)
+  const onSale=featured.length>0
+  if (!onSale) featured=inStock.slice(0,3)
   offers.hidden=!featured.length
-  if (!featured.length) return
-  slide=slide%featured.length
+  if (!featured.length) {
+    offers.replaceChildren()
+    return
+  }
   offers.innerHTML=`
     <div class="campaign wrap">
-      <div id="spotlight" aria-live="polite" aria-atomic="true"></div>
-      <div class="campaign-controls" ${featured.length===1?'hidden':''}>
-        <div class="previews">${featured.map((p,i)=>`
-          <button data-slide="${i}" aria-label="Mostrar ${escapeText(p.name)}">
-            <img alt="" src="${p.photos[0].worn||p.image}">
-          </button>`).join('')}</div>
+      <div class="campaign-head">
+        <h2>${onSale?'Ofertas de temporada':'Selección Luma'}</h2>
+        <a href="#coleccion" data-all-offers>Ver todas ↗</a>
         <div class="arrows">
-          <button data-step="-1" aria-label="Prenda anterior">←</button>
-          <button data-rotation></button>
-          <button data-step="1" aria-label="Prenda siguiente">→</button>
+          <button class="circle" data-step="-1" aria-label="Prenda anterior">←</button>
+          <button class="circle" data-step="1" aria-label="Prenda siguiente">→</button>
         </div>
+      </div>
+      <div id="spotlight" aria-atomic="true"></div>
+      <div class="campaign-controls">
+        <div class="previews">${featured.map((p,i)=>`
+          <button data-slide="${i}" aria-label="Mostrar ${escapeText(p.name)}"></button>`).join('')}</div>
+        <button class="circle" data-rotation></button>
       </div>
     </div>`
   showSlide(slide)
   setPaused(paused)
 }
 
+const singleLook=matchMedia('(max-width:700px)')
+const doubleLook=matchMedia('(max-width:960px)')
+function lookCount() {
+  return Math.min(featured.length,singleLook.matches?1:doubleLook.matches?2:3)
+}
+for (const query of [singleLook,doubleLook]) {
+  query.addEventListener('change',()=>{ if(featured.length) showSlide(slide) })
+}
 function showSlide(index) {
-  scheduleRotation()
   slide=(index+featured.length)%featured.length
-  const p=featured[slide]
-  const color=p.variants.find(v=>v.stock)?.color||p.colors[0]
-  const photos=p.photos[p.colors.indexOf(color)]
-  offers.querySelector('#spotlight').innerHTML=`
-    <button class="look" data-view="${p.id}" aria-label="Ver ${escapeText(p.name)}">
-      <img fetchpriority="high" src="${photos.worn||photos.image}" alt="${escapeText(p.name+' en '+color)}">
-    </button>
-    <div class="campaign-copy">
-      <p class="eyebrow">${p.promotion?'Ofertas de temporada':'Selección Luma'}</p>
-      <h2>${escapeText(p.name)}</h2>
-      <div class="campaign-price">
-        ${p.promotion?`<strong>${p.promotion}% OFF</strong><del>${money(p.listPrice)}</del>`:''}
-        <b>${money(p.price)}</b>
-      </div>
-      <button class="campaign-link" data-view="${p.id}">Ver prenda <span aria-hidden="true">↗</span></button>
-    </div>`
+  const count=lookCount()
+  const row=Array.from({length:count},(_,i)=>featured[(slide+i)%featured.length])
+  const box=offers.querySelector('#spotlight')
+  box.style.setProperty('--columns',count)
+  box.innerHTML=row.map(offerCard).join('')
+  offers.querySelector('.campaign-controls').hidden=count>=featured.length
+  offers.querySelector('.arrows').hidden=count>=featured.length
   offers.querySelectorAll('[data-slide]').forEach((button,i)=>button.setAttribute('aria-pressed',i===slide))
+  scheduleRotation()
 }
 
-let startTouch
-offers.addEventListener('touchstart',event=>{
-  startTouch=event.touches.length===1 && event.target.closest('.look')?event.touches[0]:null
-},{passive:true})
-offers.addEventListener('touchend',event=>{
-  if (!startTouch) return
-  const dx=event.changedTouches[0].clientX-startTouch.clientX
-  const dy=event.changedTouches[0].clientY-startTouch.clientY
-  startTouch=null
-  if (Math.abs(dx)>45 && Math.abs(dx)>Math.abs(dy)*1.5) showSlide(slide+(dx<0?1:-1))
-},{passive:true})
+offers.addEventListener('click',event=>{
+  if (!event.target.closest('[data-all-offers]')) return
+  activeCategory='todos'
+  search.value=''
+  onlySale.checked=featured.some(p=>p.promotion)
+  order.value=onlySale.checked?'discount':'original'
+  renderFilters()
+  renderProducts()
+})
+
+function enableSwipe(section,target,move) {
+  let start
+  section.addEventListener('touchstart',event=>{
+    start=event.touches.length===1 && event.target.closest(target)?event.touches[0]:null
+  },{passive:true})
+  section.addEventListener('touchend',event=>{
+    if (!start) return
+    const dx=event.changedTouches[0].clientX-start.clientX
+    const dy=event.changedTouches[0].clientY-start.clientY
+    start=null
+    if (Math.abs(dx)>45 && Math.abs(dx)>Math.abs(dy)*1.5) move(dx<0?1:-1)
+  },{passive:true})
+}
+enableSwipe(offers,'.look',step=>showSlide(slide+step))
+enableSwipe(hero,'.hero',step=>showCover(coverIndex+step))
 
 function priceTag(p) {
   return `<span class="price-tag"><b>${money(p.price)}</b>${p.promotion?`<del>${money(p.listPrice)}</del><em>${p.promotion}% OFF</em>`:''}</span>`
 }
 
+const search=document.querySelector('#search-products')
+const normalize=value=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim()
+search.addEventListener('input',renderProducts)
 const onlySale=document.querySelector('#only-sale')
 const order=document.querySelector('#sort-products')
 const sortBy={
@@ -201,7 +298,9 @@ onlySale.addEventListener('change',renderProducts)
 order.addEventListener('change',renderProducts)
 
 function renderProducts() {
+  const term=normalize(search.value)
   const visible=products.filter(p=>
+    (!term||normalize([p.id,p.label,p.name,...p.colors].join(' ')).includes(term)) &&
     (activeCategory==='todos'||p.category===activeCategory) && (!onlySale.checked||p.promotion)
   )
   if (sortBy[order.value]) visible.sort(sortBy[order.value])
@@ -210,6 +309,8 @@ function renderProducts() {
     <button class="product-card" data-view="${p.id}" aria-haspopup="dialog">
       <span class="product-image">
         <img src="${p.image}" alt="" loading="lazy">
+        ${p.photos[0].worn?`<img src="${p.photos[0].worn}" class="on-model" alt="" loading="lazy">`:''}
+        ${p.promotion && p.variants.some(v=>v.stock)?`<span class="off">−${p.promotion}%</span>`:''}
         ${p.variants.some(v=>v.stock)?'':'<span>Agotado</span>'}
       </span>
       <span class="card-name">${escapeText(p.name)}<span aria-hidden="true">+</span></span>
@@ -247,7 +348,8 @@ function openProduct(id,opener) {
         <small>Demo con precios y disponibilidad de ejemplo.</small>
       </div>
     </div>`
-  const first=p.variants.find(v=>v.stock)
+  const campaignColor=opener===coverLink && p.variants.find(v=>v.color===p.coverColor&&v.stock)
+  const first=campaignColor||p.variants.find(v=>v.stock)
   chooseColor(first?p.colors.indexOf(first.color):0)
   clearTimeout(rotationTimer)
   if (!productDialog.open) productDialog.showModal()

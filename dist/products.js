@@ -18,6 +18,8 @@ function readCollection(source) {
     const colors=[...new Set(p.variants.map(v=>v.color))]
     const photos=colors.map(color=>garmentPhotos(p,color))
     return {
+      coverColor:({17:'Chocolate',18:'Arena',19:'Negro'})[p.photo],
+      campaign:[17,18,19].includes(p.photo) ? p.photo : null,
       id:'LU-'+String(p.id).padStart(3,'0'),
       category:categoryCode(p.category),
       label:p.category,
