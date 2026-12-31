@@ -9,19 +9,21 @@ const source=path=>readFileSync(join(root,path),'utf8')
 const html=source('index.html')
 const pos=source('pos/index.html')
 for (const [prefix,page] of [['',html],['pos/',pos]]) {
-  for (const [,asset] of page.matchAll(/(?:src|href)="([^"#]+\.(?:js|css|webp|svg|jpg))"/g)) {
+  for (const [,asset] of page.matchAll(/(?:src|href)="([^"#]+\.(?:js|css|webp|svg|jpg))(?:\?[^"]*)?"/g)) {
     const file=prefix+asset
     assert(statSync(join(root,file)).size>0)
     if (/\.js$/.test(asset)) new Script(source(file),{filename:file})
   }
 }
-assert(html.includes('href="pos/index.html"'))
+assert(html.includes('href="#tienda"') && html.includes('href="#pos"'))
+assert(!html.includes('target="_blank"'))
+assert(pos.includes('location.replace('))
 assert(html.includes('No se realizan compras'))
 const shared=source('pos/catalog.js')
 let value
 const localStorage={getItem:()=>value}
 function read() {
-  return runInNewContext(shared+'\n'+source('products.js')+'\nreadCollection()', {localStorage})
+  return runInNewContext(shared+'\n'+source('products.js')+'\nreadCollection(value ? JSON.parse(value).products : initialProducts())', {value})
 }
 const sample=runInNewContext(shared+'\ninitialProducts()')
 const products=read()

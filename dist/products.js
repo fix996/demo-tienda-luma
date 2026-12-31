@@ -3,15 +3,7 @@ const escapeText = value => String(value).replaceAll('&','&amp;').replaceAll('<'
 const categoryCode = name => 'cat-'+encodeURIComponent(name)
 const variantLabel = v => v.color+' · '+v.size
 
-function readCollection() {
-  let source
-  try {
-    const raw = localStorage.getItem(key)
-    source = raw && JSON.parse(raw).products
-  } catch {
-    document.querySelector('#action-status').textContent='Catálogo ilustrativo sin almacenamiento disponible.'
-  }
-  if (!Array.isArray(source)) source=initialProducts()
+function readCollection(source) {
   return source.filter(p=>!p.archived).map(p=>({
     id:'LU-'+String(p.id).padStart(3,'0'),
     category:categoryCode(p.category),

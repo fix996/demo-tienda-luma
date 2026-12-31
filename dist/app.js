@@ -1,3 +1,4 @@
+const shopView = (()=>{
 let products = []
 let productById = new Map()
 let categories = []
@@ -37,7 +38,7 @@ function selection(product,selector) {
 }
 
 function refreshCollection() {
-  products=readCollection()
+  products=readCollection(db.products)
   productById=new Map(products.map(p=>[p.id,p]))
   const labels=[...new Set(products.map(p=>p.label))]
   categories=[{id:'todos',label:'Todo'},...labels.map(label=>({id:categoryCode(label),label}))]
@@ -216,9 +217,6 @@ function openBag(opener) {
   closeBag.focus();
 }
 
-refreshCollection()
-window.addEventListener("storage", e=>{if(e.key===key || e.key===null) refreshCollection()})
-window.addEventListener("pageshow", e=>{if(e.persisted) refreshCollection()})
 filters.addEventListener("click", event => {
   const button = event.target.closest("[data-filter]");
   if (!button) return;
@@ -290,3 +288,12 @@ bagContent.addEventListener("click", event => {
     result.focus();
   }
 });
+
+return {
+  refresh:refreshCollection,
+  close() {
+    productDialog.close()
+    bagDialog.close()
+  }
+}
+})()

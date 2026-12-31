@@ -125,7 +125,7 @@ function drawCart() {
       ${cartStock(item,i)}</div>
       <div><button class="icon" aria-label="Quitar ${esc(item.name)}" type="button" data-action="remove" data-id="${i}">${icon('X',16)}</button>
       <b>${money(item.price*item.qty)}</b></div></div>`).join(''):`
-      <div class="cartEmpty"><img src="assets/bolsa.svg" width="140" height="116" alt="">
+      <div class="cartEmpty"><img src="${integrated?'pos/':''}assets/bolsa.svg" width="140" height="116" alt="">
         <h3>Tu venta está vacía</h3><p>Seleccioná productos para empezar</p></div>`}</div>
     <div class="summary">
       <div class="row">Subtotal <b>${money(subtotal(cart))}</b></div>

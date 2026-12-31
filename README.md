@@ -1,16 +1,19 @@
 # Luma · Tienda y punto de venta
 
-Demo ficticia de indumentaria de Mi Negocio Web. La tienda se abre en la raíz y el sistema de gestión en `pos/`. Los dos usan el mismo catálogo de 16 prendas y accesorios de ejemplo. Probá el recorrido en una sola computadora y un mismo perfil de navegador con dos pestañas.
+Demo ficticia de indumentaria de Mi Negocio Web. La tienda se abre en la raíz y el sistema de gestión en el mismo documento. Los dos usan el mismo catálogo de 16 prendas y accesorios de ejemplo. Probá el recorrido en una sola computadora y un mismo perfil de navegador en una pestaña.
 
-## Probar
+## Presentación
 
-Desde la carpeta dist, ejecutá `python -m http.server 8768 --bind 127.0.0.1` y abrí `http://127.0.0.1:8768/`. Para validar la integración usá HTTP o el enlace de GitHub Pages. Los archivos abiertos directamente en el explorador pueden tener almacenamiento aislado.
+Abrí [Luma](https://fix996.github.io/demo-tienda-luma/) y cambiá de vista en la cabecera. Tienda web apunta a `#tienda` y Panel POS a `#pos`. Las rutas directas `#inventario`, `#ventas`, `#caja`, `#deudas` y `#analisis` se pueden compartir. Los enlaces antiguos de /pos/ redirigen a la nueva pantalla dentro del sitio.
 
-1. Abrí el POS desde la franja superior. En Inventario elegí Nuevo producto, subí una foto de ejemplo y asigná precio, costo, color, talle y cantidad. Guardá y comprobá la ficha y su precio en la colección.
-2. Agregá la última unidad de un talle al bolso simulado. Vendé esa unidad en el POS. El talle se agota y el bolso se ajusta. Al anular la venta, la unidad vuelve al stock.
-3. Abrí la prenda en Inventario para cambiar o quitar la imagen. Eliminar producto lo retira del catálogo activo y de la tienda. Eliminados permite recuperarlo. El historial conserva el precio y el costo de cada venta.
-4. En Análisis, compará ventas y ganancia de la semana. En Caja registrá el efectivo contado. En Deudas se simulan ventas a cuenta y abonos con alias ficticios.
-5. Probá `node scripts/check.mjs` desde la raíz del repositorio.
+1. En Tienda web, sumá una Remera Oversize lila, talle L, al bolso. En el catálogo inicial queda una.
+2. Entrá a Panel POS, elegí la misma variante y cobrá en efectivo. Volvé a Tienda web. El talle ahora aparece agotado y se ajusta el bolso. En Ventas podés anular el comprobante de hoy con la caja abierta para recuperar la unidad.
+3. Modificá el precio, la foto o el stock desde Inventario y comprobá el resultado en Tienda web. Eliminar producto conserva el historial y permite recuperar la prenda en Eliminados.
+4. En Análisis compará el costo y la ganancia de la semana. En Caja registrá el efectivo contado. En Deudas simulá ventas a cuenta y abonos con alias ficticios.
+
+## Probar la demo
+
+También se puede abrir `dist/index.html` directamente. Para servirla por HTTP, ejecutá `python -m http.server 8768 --bind 127.0.0.1` en dist y abrí `http://127.0.0.1:8768/`. Corré `node scripts/check.mjs` desde la raíz del repositorio para revisar el catálogo y las rutas.
 
 ## Límites de la demo
 
