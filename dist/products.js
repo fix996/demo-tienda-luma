@@ -10,7 +10,7 @@ function garmentPhotos(p,color) {
   const number=p.photo===1 && color==='Blanco' ? 12 : p.photo
   const alternate={17:'Negro',18:'Chocolate',19:'Camel'}[number]
   const file=number+(color===alternate?'-alt':'')+'.webp'
-  return {image:'pos/assets/'+file,worn:'pos/assets/uso-'+file}
+  return {image:'pos/assets/'+file,worn:'pos/assets/uso-'+file,back:'pos/assets/dorso-'+file}
 }
 
 function readCollection(source) {

@@ -34,6 +34,7 @@ for (const [index,p] of products.entries()) {
   assert.equal(p.listPrice,sample[index].price)
   assert.equal(p.price,Math.round(p.listPrice*(100-p.promotion)/100))
   for (const photo of p.photos) {
+    assert(photo.worn && photo.back && photo.image)
     for (const file of Object.values(photo)) assert(statSync(join(root,file)).size>0)
   }
   assert(statSync(join(root,p.image)).size>0)
